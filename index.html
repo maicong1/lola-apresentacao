@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lola — Assistente Virtual | NN Imobiliária</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f172a;
+      --bg2: #1e293b;
+      --bg3: #334155;
+      --gold: #f59e0b;
+      --gold-light: #fcd34d;
+      --gold-dark: #d97706;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* ── Progress bar ── */
+    #progress-bar {
+      position: fixed;
+      top: 0; left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--gold), var(--gold-light));
+      transition: width 0.4s ease;
+      z-index: 100;
+      box-shadow: 0 0 8px var(--gold);
+    }
+
+    /* ── Dots ── */
+    #dots {
+      position: fixed;
+      top: 12px; left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      z-index: 100;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--bg3);
+      border: 1.5px solid var(--gold-dark);
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .dot.active {
+      background: var(--gold);
+      transform: scale(1.3);
+      box-shadow: 0 0 6px var(--gold);
+    }
+
+    /* ── Slide container ── */
+    #slides {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      margin-top: 36px;
+      margin-bottom: 70px;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 24px;
+      opacity: 0;
+      transform: translateX(60px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+      pointer-events: none;
+      overflow-y: auto;
+    }
+    .slide.active {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: all;
+    }
+    .slide.exit-left {
+      opacity: 0;
+      transform: translateX(-60px);
+    }
+
+    /* ── Badge ── */
+    .badge {
+      background: var(--bg3);
+      border: 1px solid var(--gold-dark);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 20px;
+      text-transform: uppercase;
+    }
+
+    /* ── Slide 1 — Capa ── */
+    .capa-emoji {
+      font-size: 80px;
+      line-height: 1;
+      margin-bottom: 16px;
+      filter: drop-shadow(0 0 20px rgba(245,158,11,0.4));
+    }
+    .capa-title {
+      font-size: 56px;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--gold), var(--gold-light));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -1px;
+      margin-bottom: 8px;
+    }
+    .capa-subtitle {
+      font-size: 20px;
+      color: var(--text-muted);
+      margin-bottom: 20px;
+    }
+    .capa-tag {
+      background: linear-gradient(135deg, var(--gold-dark), var(--gold));
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 6px 18px;
+      border-radius: 20px;
+      margin-bottom: 24px;
+      letter-spacing: 0.5px;
+    }
+    .capa-tagline {
+      font-size: 16px;
+      color: var(--text);
+      background: rgba(245,158,11,0.08);
+      border: 1px solid rgba(245,158,11,0.25);
+      padding: 12px 20px;
+      border-radius: 12px;
+      margin-bottom: 28px;
+      text-align: center;
+    }
+    .capa-scroll {
+      font-size: 13px;
+      color: var(--gold);
+      animation: bounce 1.5s infinite;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(6px); }
+    }
+
+    /* ── h2 slide ── */
+    .slide-title {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 28px;
+      text-align: center;
+    }
+
+    /* ── Problem cards ── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      width: 100%;
+      max-width: 560px;
+    }
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--bg3);
+      border-radius: 14px;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.3s;
+    }
+    .card:hover { border-color: var(--gold-dark); }
+    .card-icon { font-size: 26px; }
+    .card-text {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .card-text strong { color: var(--text); font-size: 14px; }
+
+    /* ── Solution items ── */
+    .sol-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      width: 100%;
+      max-width: 480px;
+    }
+    .sol-item {
+      background: var(--bg2);
+      border-left: 3px solid var(--gold);
+      border-radius: 0 12px 12px 0;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 15px;
+    }
+    .sol-icon { font-size: 24px; flex-shrink: 0; }
+
+    /* ── Steps ── */
+    .steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      max-width: 460px;
+    }
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 15px;
+    }
+    .step-num {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--gold-dark), var(--gold));
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px rgba(245,158,11,0.3);
+    }
+
+    /* ── Lola faz ── */
+    .do-section { width: 100%; max-width: 460px; }
+    .do-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .do-list li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .do-list li:last-child { border-bottom: none; }
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--bg3), transparent);
+      margin: 18px 0;
+    }
+    .label-ok { font-size: 12px; color: var(--green); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+    .label-no { font-size: 12px; color: var(--red); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+
+    /* ── Benefits grid ── */
+    .benefits-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      width: 100%;
+      max-width: 560px;
+    }
+    .benefit-card {
+      background: linear-gradient(135deg, rgba(245,158,11,0.08), rgba(245,158,11,0.03));
+      border: 1px solid rgba(245,158,11,0.3);
+      border-radius: 14px;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .benefit-icon { font-size: 28px; }
+    .benefit-title { font-size: 14px; font-weight: 700; color: var(--gold); }
+    .benefit-text { font-size: 12px; color: var(--text-muted); }
+
+    /* ── Next steps ── */
+    .next-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      max-width: 460px;
+      margin-bottom: 28px;
+    }
+    .next-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--bg2);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 15px;
+    }
+    .next-num {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: var(--gold);
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .cta-box {
+      background: linear-gradient(135deg, var(--gold-dark), var(--gold));
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 18px;
+      padding: 16px 32px;
+      border-radius: 14px;
+      text-align: center;
+      box-shadow: 0 0 20px rgba(245,158,11,0.4);
+      margin-bottom: 16px;
+    }
+    .footer-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* ── Navigation ── */
+    #nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 68px;
+      background: var(--bg2);
+      border-top: 1px solid var(--bg3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 100;
+    }
+    .nav-btn {
+      background: var(--bg3);
+      border: 1px solid rgba(245,158,11,0.3);
+      color: var(--text);
+      font-size: 20px;
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .nav-btn:hover:not(:disabled) {
+      background: rgba(245,158,11,0.15);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    .nav-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+    #slide-counter {
+      font-size: 14px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Progress bar -->
+  <div id="progress-bar"></div>
+
+  <!-- Dots -->
+  <div id="dots"></div>
+
+  <!-- Slides -->
+  <div id="slides">
+
+    <!-- Slide 0: Capa -->
+    <div class="slide" id="slide-0">
+      <div class="capa-emoji">🏡</div>
+      <div class="capa-title">Lola</div>
+      <div class="capa-subtitle">Sua Assistente Virtual</div>
+      <div class="capa-tag">NN Imobiliária</div>
+      <div class="capa-tagline">⚡ Atendimento inteligente 24h no WhatsApp</div>
+      <div class="capa-scroll">Role para ver ↓</div>
+    </div>
+
+    <!-- Slide 1: O Problema -->
+    <div class="slide" id="slide-1">
+      <div class="badge">02/07</div>
+      <h2 class="slide-title">😤 O Problema</h2>
+      <div class="cards-grid">
+        <div class="card">
+          <div class="card-icon">🌙</div>
+          <div class="card-text">
+            <strong>Leads fora do horário</strong><br>
+            Sem resposta = lead perdido
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-icon">😰</div>
+          <div class="card-text">
+            <strong>Corretores sobrecarregados</strong><br>
+            Tempo gasto com quem não compra
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🎯</div>
+          <div class="card-text">
+            <strong>Sem triagem</strong><br>
+            Corretor perde tempo sem qualificação
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🏃</div>
+          <div class="card-text">
+            <strong>Primeiro contato demora</strong><br>
+            Concorrência fecha antes
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 2: A Solução -->
+    <div class="slide" id="slide-2">
+      <div class="badge">03/07</div>
+      <h2 class="slide-title">✨ A Solução</h2>
+      <div class="sol-list">
+        <div class="sol-item">
+          <span class="sol-icon">⚡</span>
+          <span>Atende instantaneamente <strong>24h/7d</strong></span>
+        </div>
+        <div class="sol-item">
+          <span class="sol-icon">🔍</span>
+          <span>Qualifica antes de passar pro corretor</span>
+        </div>
+        <div class="sol-item">
+          <span class="sol-icon">🎯</span>
+          <span>Identifica o corretor ideal para cada perfil</span>
+        </div>
+        <div class="sol-item">
+          <span class="sol-icon">📋</span>
+          <span>Handoff com contexto completo</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 3: Como Funciona -->
+    <div class="slide" id="slide-3">
+      <div class="badge">04/07</div>
+      <h2 class="slide-title">⚙️ Como Funciona</h2>
+      <div class="steps-list">
+        <div class="step">
+          <div class="step-num">1</div>
+          <span>Lead manda WhatsApp</span>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <span>Lola responde em segundos</span>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <span>Faz perguntas certas — intenção, tipo, região, valor, prazo</span>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <span>Identifica o corretor certo</span>
+        </div>
+        <div class="step">
+          <div class="step-num">5</div>
+          <span>Encaminha com resumo completo</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 4: O Que Lola Faz -->
+    <div class="slide" id="slide-4">
+      <div class="badge">05/07</div>
+      <h2 class="slide-title">📋 O Que Lola Faz</h2>
+      <div class="do-section">
+        <div class="label-ok">✅ Lola faz</div>
+        <ul class="do-list">
+          <li><span>✅</span> Recepcionar leads</li>
+          <li><span>✅</span> Qualificar com roteiro</li>
+          <li><span>✅</span> Registrar organizado</li>
+          <li><span>✅</span> Direcionar pro corretor</li>
+          <li><span>✅</span> Funcionar fora do horário</li>
+        </ul>
+        <div class="divider"></div>
+        <div class="label-no">❌ Lola não faz</div>
+        <ul class="do-list">
+          <li><span>❌</span> Não negocia preços</li>
+          <li><span>❌</span> Não inventa informações</li>
+          <li><span>❌</span> Não pressiona</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Slide 5: Benefícios -->
+    <div class="slide" id="slide-5">
+      <div class="badge">06/07</div>
+      <h2 class="slide-title">🚀 Benefícios</h2>
+      <div class="benefits-grid">
+        <div class="benefit-card">
+          <div class="benefit-icon">🎯</div>
+          <div class="benefit-title">Zero leads perdidos</div>
+          <div class="benefit-text">Todo contato recebe resposta</div>
+        </div>
+        <div class="benefit-card">
+          <div class="benefit-icon">💼</div>
+          <div class="benefit-title">Corretores focam em fechar</div>
+          <div class="benefit-text">Sem leads frios</div>
+        </div>
+        <div class="benefit-card">
+          <div class="benefit-icon">🌙</div>
+          <div class="benefit-title">Atendimento às 23h</div>
+          <div class="benefit-text">Enquanto a concorrência dorme</div>
+        </div>
+        <div class="benefit-card">
+          <div class="benefit-icon">📊</div>
+          <div class="benefit-title">Dados organizados</div>
+          <div class="benefit-text">Automaticamente</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide 6: Próximos Passos -->
+    <div class="slide" id="slide-6">
+      <div class="badge">07/07</div>
+      <h2 class="slide-title">📅 Próximos Passos</h2>
+      <div class="next-list">
+        <div class="next-item">
+          <div class="next-num">1</div>
+          <span>Preencher informações da imobiliária</span>
+        </div>
+        <div class="next-item">
+          <div class="next-num">2</div>
+          <span>Configurar WhatsApp Business</span>
+        </div>
+        <div class="next-item">
+          <div class="next-num">3</div>
+          <span>Testes com leads simulados</span>
+        </div>
+        <div class="next-item">
+          <div class="next-num">4</div>
+          <span>Go Live 🚀</span>
+        </div>
+      </div>
+      <div class="cta-box">Pronto pra começar? 🏡</div>
+      <div class="footer-text">NN Imobiliária · Lola — Assistente Virtual</div>
+    </div>
+
+  </div>
+
+  <!-- Nav -->
+  <div id="nav">
+    <button class="nav-btn" id="btn-prev" onclick="prev()">&#8249;</button>
+    <span id="slide-counter">1 / 7</span>
+    <button class="nav-btn" id="btn-next" onclick="next()">&#8250;</button>
+  </div>
+
+  <script>
+    const TOTAL = 7;
+    let current = 0;
+    let prev_slide = -1;
+
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const dotsEl = document.getElementById('dots');
+    const progressBar = document.getElementById('progress-bar');
+    const counter = document.getElementById('slide-counter');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+
+    // Build dots
+    for (let i = 0; i < TOTAL; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot';
+      d.addEventListener('click', () => goTo(i));
+      dotsEl.appendChild(d);
+    }
+
+    function goTo(n) {
+      if (n < 0 || n >= TOTAL) return;
+
+      // Remove classes from previous
+      if (prev_slide >= 0 && prev_slide !== n) {
+        slides[prev_slide].classList.remove('active');
+        if (n > prev_slide) {
+          slides[prev_slide].classList.add('exit-left');
+          setTimeout(() => slides[prev_slide].classList.remove('exit-left'), 500);
+        }
+      }
+
+      current = n;
+      localStorage.setItem('lola_slide', n);
+
+      // Activate current
+      slides.forEach((s, i) => {
+        s.classList.remove('active', 'exit-left');
+        if (i !== n) {
+          s.style.transform = i < n ? 'translateX(-60px)' : 'translateX(60px)';
+          s.style.opacity = '0';
+          s.style.pointerEvents = 'none';
+        }
+      });
+
+      slides[n].style.transform = 'translateX(0)';
+      slides[n].style.opacity = '1';
+      slides[n].style.pointerEvents = 'all';
+      slides[n].classList.add('active');
+
+      prev_slide = n;
+
+      // Update dots
+      document.querySelectorAll('.dot').forEach((d, i) => {
+        d.classList.toggle('active', i === n);
+      });
+
+      // Update progress bar
+      const pct = ((n + 1) / TOTAL) * 100;
+      progressBar.style.width = pct + '%';
+
+      // Update counter
+      counter.textContent = (n + 1) + ' / ' + TOTAL;
+
+      // Update buttons
+      btnPrev.disabled = n === 0;
+      btnNext.disabled = n === TOTAL - 1;
+    }
+
+    function next() { goTo(current + 1); }
+    function prev() { goTo(current - 1); }
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next();
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') prev();
+    });
+
+    // Touch/swipe support
+    let touchStartX = 0;
+    document.addEventListener('touchstart', (e) => {
+      touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 50) {
+        if (dx < 0) next();
+        else prev();
+      }
+    }, { passive: true });
+
+    // Restore on load
+    window.addEventListener('load', () => {
+      const saved = parseInt(localStorage.getItem('lola_slide') || '0');
+      goTo(Math.min(saved, TOTAL - 1));
+    });
+
+    // Ensure correct slide on visibility restore (mobile tab switching)
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        goTo(current);
+      }
+    });
+  </script>
+</body>
+</html>
